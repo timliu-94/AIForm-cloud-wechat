@@ -19,12 +19,33 @@ const page = {
 };
 
 page.onLoad();
-assert.strictEqual(page.runtimeVisaCatalog.length, 5);
+assert.strictEqual(page.runtimeVisaCatalog.length, 13);
 assert.strictEqual(page.data.countries.length, 5);
 assert.ok(page.data.countries.every((country) => country.visaTypes.length > 0));
 assert.deepStrictEqual(page.data.continents, ['欧洲', '亚洲']);
 assert.deepStrictEqual(page.data.destinationFilters, ['热门', '欧洲', '亚洲']);
-['iceland', 'italy', 'spain', 'switzerland'].forEach((countryId) => {
+assert.deepStrictEqual(
+  page.data.countries.map((country) => country.id),
+  ['iceland', 'italy', 'japan', 'spain', 'switzerland'],
+);
+
+page.data.selectedContinent = '欧洲';
+page.refreshCountries();
+assert.strictEqual(page.data.countries.length, 12);
+[
+  'austria',
+  'bulgaria',
+  'czech-republic',
+  'hungary',
+  'iceland',
+  'italy',
+  'luxembourg',
+  'malta',
+  'poland',
+  'slovakia',
+  'spain',
+  'switzerland',
+].forEach((countryId) => {
   const country = page.data.countries.find((item) => item.id === countryId);
   assert.ok(country, `${countryId} should appear on home page`);
   assert.deepStrictEqual(
@@ -32,6 +53,9 @@ assert.deepStrictEqual(page.data.destinationFilters, ['热门', '欧洲', '亚�
     ['短期签证'],
   );
 });
+
+page.data.selectedContinent = '热门';
+page.refreshCountries();
 
 page.runtimeVisaCatalog = [
   ...page.runtimeVisaCatalog,

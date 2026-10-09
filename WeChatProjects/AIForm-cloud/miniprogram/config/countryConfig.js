@@ -5,7 +5,7 @@ const {
 } = require('../utils/cloudAssets');
 
 const continents = ['欧洲', '亚洲', '北美洲', '南美洲', '非洲', '大洋洲'];
-const COUNTRY_CATALOG_VERSION = '2026-09-10.1';
+const COUNTRY_CATALOG_VERSION = '2026-10-01.1';
 
 // 新增国家的模板如未单独指定 visaType，首页默认归类为“短期签证”。
 const DEFAULT_VISA_TYPE = { id: 'application', name: '短期签证' };
@@ -60,6 +60,81 @@ function configuredTemplate({
 // 首页支持范围的唯一数据源。这里没有配置的云存储目录不会自动出现在首页；
 // 修改国家或版本后需要随小程序代码一起评审、测试和发布。
 const countries = [
+  {
+    id: 'austria',
+    name: '奥地利',
+    cloudDirectory: 'Austria',
+    iso2: 'at',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-austria-fc3ac06364df0341',
+        country: 'Austria',
+        versionDir: '上海_申根签证申请表（90天以内）',
+        publishedAt: '2026-09-28',
+      }),
+      configuredTemplate({
+        id: 'cloud-austria-2b8b4b38403d1ab2',
+        country: 'Austria',
+        versionDir: '北京_申根签证申请表（90天以内）',
+        publishedAt: '2026-09-28',
+      }),
+    ],
+  },
+  {
+    id: 'bulgaria',
+    name: '保加利亚',
+    cloudDirectory: 'Bulgaria',
+    iso2: 'bg',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-bulgaria-81b390c69dd21dd5',
+        country: 'Bulgaria',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-09-28',
+      }),
+    ],
+  },
+  {
+    id: 'czech-republic',
+    name: '捷克',
+    cloudDirectory: 'CzechRepublic',
+    iso2: 'cz',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    searchAliases: ['czech', 'czechia'],
+    templates: [
+      configuredTemplate({
+        id: 'cloud-czechrepublic-6ea38c4fb30a9bfd',
+        country: 'CzechRepublic',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-09-28',
+      }),
+    ],
+  },
+  {
+    id: 'hungary',
+    name: '匈牙利',
+    cloudDirectory: 'Hungary',
+    iso2: 'hu',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-hungary-ce88f5b2231195e4',
+        country: 'Hungary',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-09-27',
+      }),
+    ],
+  },
   {
     id: 'iceland',
     name: '冰岛',
@@ -178,6 +253,80 @@ const countries = [
     ],
   },
   {
+    id: 'luxembourg',
+    name: '卢森堡',
+    cloudDirectory: 'Luxembourg',
+    iso2: 'lu',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-luxembourg-9080a43d21bf6c80',
+        country: 'Luxembourg',
+        versionDir: '上海_申根签证申请表（90天以内）',
+        publishedAt: '2026-09-27',
+      }),
+      configuredTemplate({
+        id: 'cloud-luxembourg-2a0d2746ebd123d5',
+        country: 'Luxembourg',
+        versionDir: '北京_申根签证申请表（90天以内）',
+        publishedAt: '2026-09-27',
+      }),
+    ],
+  },
+  {
+    id: 'malta',
+    name: '马耳他',
+    cloudDirectory: 'Malta',
+    iso2: 'mt',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-malta-7503365e0bc811da',
+        country: 'Malta',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-09-27',
+      }),
+    ],
+  },
+  {
+    id: 'poland',
+    name: '波兰',
+    cloudDirectory: 'Poland',
+    iso2: 'pl',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-poland-7b8c17dc270d87b0',
+        country: 'Poland',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-09-28',
+      }),
+    ],
+  },
+  {
+    id: 'slovakia',
+    name: '斯洛伐克',
+    cloudDirectory: 'Slovakia',
+    iso2: 'sk',
+    continent: '欧洲',
+    hot: false,
+    enabled: true,
+    templates: [
+      configuredTemplate({
+        id: 'cloud-slovakia-450ce4e50eb29a8f',
+        country: 'Slovakia',
+        versionDir: '申根签证申请表（90天以内）',
+        publishedAt: '2026-10-01',
+      }),
+    ],
+  },
+  {
     id: 'spain',
     name: '西班牙',
     cloudDirectory: 'Spain',
@@ -229,6 +378,8 @@ const LEGACY_TEMPLATE_ALIASES = {
   italy: 'cloud-italy-41b261e471b4df79',
   'it-schengen-tourism-shanghai-demo': 'cloud-italy-41b261e471b4df79',
   'jp-tourism-2026-01': 'cloud-japan-20d1ebfb26b32018',
+  // 兼容早期版本把 Austria 误拼为 Austrai 后保存到本地的草稿。
+  'cloud-austrai-fc3ac06364df0341': 'cloud-austria-fc3ac06364df0341',
 };
 
 function isEnabled(item) {

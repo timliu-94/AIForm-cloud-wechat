@@ -139,6 +139,8 @@ Page({
     draftTitle: '',
     splitHeight: 0,
     keyboardOpen: false,
+    switchingFormPage: false,
+    formKeyboardInsetPx: 0,
     focusedFieldName: '',
     previewAreaHeightRpx: PREVIEW_AREA_RPX,
     hasNextPage: false,
@@ -153,7 +155,9 @@ Page({
       this._keyboardHeightPx = Math.max(0, Number(res.height) || 0);
       const keyboardOpen = this._keyboardHeightPx > 0;
       this.setKeyboardOpen(keyboardOpen, () => {
-        if (keyboardOpen) this.scheduleFocusedFieldAnchor();
+        if (keyboardOpen) {
+          this.updateFormKeyboardInset(() => this.scheduleFocusedFieldAnchor());
+        }
       });
     };
     if (wx.onKeyboardHeightChange) wx.onKeyboardHeightChange(this._keyboardHeightHandler);
@@ -229,6 +233,7 @@ Page({
     if (this._previewScaleTimer) clearTimeout(this._previewScaleTimer);
     if (this._keyboardBlurTimer) clearTimeout(this._keyboardBlurTimer);
     if (this._focusedFieldAnchorTimer) clearTimeout(this._focusedFieldAnchorTimer);
+    if (this._pageScrollResetTimer) clearTimeout(this._pageScrollResetTimer);
     if (wx.offKeyboardHeightChange && this._keyboardHeightHandler) {
       wx.offKeyboardHeightChange(this._keyboardHeightHandler);
     }
@@ -418,7 +423,7 @@ Page({
     if (next) this.goToPage(next.page);
   },
 
-  // 切换到指定页，并把底部表单滚动到该页第一个需要填写的文字块顶端。
+  // 切换到指定页，让预览和底部表单同时定位到该页第一个需要填写的字段。
   goToPage(page) {
     const target = this.data.pages.find((p) => p.page === page);
     if (!target) return;
@@ -426,6 +431,21 @@ Page({
       clearTimeout(this._previewScaleTimer);
       this._previewScaleTimer = null;
     }
+    // 用户在上一页输入后再翻页时，键盘往往仍开着。失焦与键盘收起是异步事件，
+    // 会在本次定位完成后才到达，届时又会改写预览高度 / formScrollTop，把两个
+    // 区域从首个字段位置顶开。这里先同步清掉焦点与待触发的失焦定时器，并在下方
+    // setData 里一并写入「键盘关闭」布局，使随后到达的键盘收起事件成为空操作。
+    this._focusedFieldName = '';
+    this._keyboardHeightPx = 0;
+    if (this._keyboardBlurTimer) {
+      clearTimeout(this._keyboardBlurTimer);
+      this._keyboardBlurTimer = null;
+    }
+    if (this._focusedFieldAnchorTimer) {
+      clearTimeout(this._focusedFieldAnchorTimer);
+      this._focusedFieldAnchorTimer = null;
+    }
+    if (wx.hideKeyboard) wx.hideKeyboard();
     const geometry = this.getPreviewGeometry(target);
     // 优先定位到首个需线上录入的叶子节点；若整页只有手写块，则退回到首个手写块，
     // 使其位置提示照常参与联动。
@@ -435,6 +455,17 @@ Page({
     const firstField = firstLeaf
       ? ((firstLeaf.inputFields && firstLeaf.inputFields[0]) || firstLeaf.fields[0])
       : null;
+    // scroll-view 在替换子节点时会保留上一页的实际 scrollTop；而 data 中的
+    // formScrollTop 往往仍是上一次程序定位值（常见为 0）。先把绑定值同步到
+    // 当前实际位置，下一帧再写 0，才能保证微信端把它识别为一次有效滚动。
+    const previousScrollTop = Number.isFinite(this._lastFormScrollTop)
+      ? this._lastFormScrollTop
+      : this.data.formScrollTop;
+    this._switchingFormPage = true;
+    if (this._pageScrollResetTimer) {
+      clearTimeout(this._pageScrollResetTimer);
+      this._pageScrollResetTimer = null;
+    }
     this.setData({
       activePage: page,
       activeLeaves: target.leaves,
@@ -455,14 +486,56 @@ Page({
       previewX: geometry.x,
       previewY: geometry.y,
       formScrollIntoView: '',
+      formScrollTop: previousScrollTop,
+      switchingFormPage: true,
       hasNextPage: this.hasNextPage(page),
+      // 一并恢复键盘关闭时的布局，让 focusPreviewField / scrollFormToTarget
+      // 基于最终高度定位，且随后到达的键盘收起事件无需再改动页面。
+      keyboardOpen: false,
+      previewAreaHeightRpx: PREVIEW_AREA_RPX,
+      focusedFieldName: '',
+      formKeyboardInsetPx: 0,
+    }, () => {
+      wx.nextTick(() => {
+        if (!this._pageActive || this.data.activePage !== page) return;
+        this._lastFormScrollTop = 0;
+        this.setData({ formScrollTop: 0 }, () => {
+          // 上下两个区域使用同一个 firstField：预览区放大到对应 AcroForm，
+          // 填写区定位到同一字段。替换列表子节点后，scroll-top 绑定常被
+          // scroll-view 忽略（仍停在上一页位置），因此改用 scroll-into-view——
+          // 它在内容替换场景下可靠，确保填写区与预览同步跳到首个待填字段。
+          if (firstField) this.focusPreviewField(firstField);
+          const targetId = firstField
+            ? (firstField.scrollId || firstLeaf.leafId)
+            : (firstLeaf ? firstLeaf.leafId : '');
+          // 未聚焦输入框翻页时不会触发键盘收起带来的重排，scroll-into-view 在
+          // 列表子节点刚被替换、formScrollTop 又同帧复位的情况下会被丢弃，导致
+          // 填写区停在原处。改用「实测坐标 → scroll-top」的确定性定位，无论是否
+          // 发生重排都能把首个字段对齐到列表顶部，与预览保持同步。
+          this.scrollFormToPageTop(targetId, page);
+          this.queryLeafOffsets();
+          this._pageScrollResetTimer = setTimeout(() => {
+            this._pageScrollResetTimer = null;
+            this._switchingFormPage = false;
+            if (this._pageActive && this.data.activePage === page) {
+              this.setData({ switchingFormPage: false });
+            }
+            // scroll-into-view 可能把首个填写块定位到 0 之外；记录最终真实位置，
+            // 避免之后键盘布局变化又使用临时的 0 把列表拉回页面最顶端。
+            wx.createSelectorQuery()
+              .in(this)
+              .select('.form-list')
+              .scrollOffset((scroll) => {
+                if (scroll && this._pageActive && this.data.activePage === page) {
+                  this._lastFormScrollTop = Number(scroll.scrollTop) || 0;
+                }
+              })
+              .exec();
+          }, 300);
+        });
+      });
     });
     this._previewScale = PREVIEW_MIN_SCALE;
-    // 待新页叶子节点渲染后再设置 scroll-into-view，确保触发滚动到首个填写块顶端。
-    if (firstLeaf) {
-      wx.nextTick(() => this.setData({ formScrollIntoView: firstLeaf.leafId }));
-    }
-    this.queryLeafOffsets();
   },
 
   hasNextPage(page) {
@@ -570,10 +643,44 @@ Page({
       keyboardOpen,
       previewAreaHeightRpx,
       formScrollTop,
+      ...(!keyboardOpen ? { formKeyboardInsetPx: 0 } : {}),
       ...extraPatch,
     }, () => {
       if (callback) callback();
     });
+  },
+
+  // adjust-position 关闭后，部分机型的键盘会覆盖 scroll-view，而不是缩小
+  // windowHeight。为被覆盖的列表底部补出等高滚动空间，确保末尾字段也能
+  // 被滚动到键盘上方；会 resize 的机型遮挡量为 0，不会重复留白。
+  updateFormKeyboardInset(callback) {
+    if (!this._pageActive || !this.data.keyboardOpen || this._keyboardHeightPx <= 0) {
+      if (this.data.formKeyboardInsetPx) {
+        this.setData({ formKeyboardInsetPx: 0 }, callback);
+      } else if (callback) callback();
+      return;
+    }
+    wx.createSelectorQuery()
+      .in(this)
+      .select('.form-list')
+      .boundingClientRect((rect) => {
+        if (!rect || !this._pageActive || !this.data.keyboardOpen) {
+          if (callback) callback();
+          return;
+        }
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        const keyboardTop = Math.min(
+          info.windowHeight,
+          (this.baseWindowHeightPx || info.windowHeight) - this._keyboardHeightPx,
+        );
+        const inset = Math.max(0, Math.ceil(rect.bottom - keyboardTop));
+        if (inset === this.data.formKeyboardInsetPx) {
+          if (callback) callback();
+          return;
+        }
+        this.setData({ formKeyboardInsetPx: inset }, callback);
+      })
+      .exec();
   },
 
   // 等软键盘和分屏布局稳定后，将正在输入的文本框放到表单焦点位。
@@ -764,6 +871,44 @@ Page({
     this.scrollFormToAnchor((field && field.scrollId) || leaf, leaf);
   },
 
+  // 翻页时把首个字段对齐到填写区顶部。scroll.scrollTop 与目标节点坐标取自
+  // 同一次 query，无论是否发生键盘重排都互相自洽；再做一次延时校正，兜住
+  // 首帧写入落在复位动画中途的情况。不依赖 scroll-into-view，避免未聚焦翻页
+  // （无重排）时指令被丢弃导致表单不动。
+  scrollFormToPageTop(targetId, page) {
+    if (!this._pageActive) return;
+    const run = (attempt) => {
+      if (!this._pageActive || this.data.activePage !== page) return;
+      const query = wx.createSelectorQuery().in(this);
+      query.select('.form-list').boundingClientRect();
+      query.select('.form-list').scrollOffset();
+      if (targetId) query.select(`#${targetId}`).boundingClientRect();
+      query.exec((res) => {
+        if (!this._pageActive || this.data.activePage !== page) return;
+        const listRect = res[0];
+        const scroll = res[1];
+        const targetRect = targetId ? res[2] : null;
+        if (!listRect || !scroll) return;
+        const targetTop = targetRect
+          ? Math.max(0, scroll.scrollTop + targetRect.top - listRect.top)
+          : 0;
+        if (Math.abs(scroll.scrollTop - targetTop) >= 1) {
+          // 绑定值已等于目标、真实位置却没到位时，先写真实值，确保下一次
+          // 赋值被 scroll-view 识别为一次新的滚动指令。
+          if (Math.abs(this.data.formScrollTop - targetTop) < 0.5) {
+            this.setData({ formScrollTop: scroll.scrollTop }, () => {
+              wx.nextTick(() => this.setData({ formScrollTop: targetTop }));
+            });
+          } else {
+            this.setData({ formScrollTop: targetTop });
+          }
+        }
+        if (attempt < 2) setTimeout(() => run(attempt + 1), 120);
+      });
+    };
+    wx.nextTick(() => wx.nextTick(() => run(0)));
+  },
+
   scrollFormToAnchor(targetId, fallbackId) {
     if (!targetId || !this._pageActive) return;
     wx.nextTick(() => {
@@ -821,6 +966,9 @@ Page({
   // 表单滚动 → 高亮所在文字块，并把预览移动到对应位置（节流）。
   onFormScroll(e) {
     const scrollTop = Number(e.detail && e.detail.scrollTop) || 0;
+    // 页面内容刚切换时，scroll-view 会先报告上一页遗留位置以及复位动画的
+    // 中间位置。这些事件不能参与字段联动，也不能覆盖新页的滚动基准。
+    if (this._switchingFormPage) return;
     this._lastFormScrollTop = scrollTop;
     // scroll-view/原生输入组件可能吞掉 touchmove，但实际滚动事件仍会触发。
     // 仅在用户触摸手势期间清除焦点，避免键盘或程序定位造成误失焦。
@@ -1014,7 +1162,9 @@ Page({
           this.queryLeafOffsets();
           // 部分机型先触发键盘高度变化、后触发窗口 resize。等最终可视高度
           // 落定后再定位一次，避免输入框按旧的表单高度滚到键盘下方。
-          if (this.data.keyboardOpen) this.scheduleFocusedFieldAnchor();
+          if (this.data.keyboardOpen) {
+            this.updateFormKeyboardInset(() => this.scheduleFocusedFieldAnchor());
+          }
         });
       })
       .exec();

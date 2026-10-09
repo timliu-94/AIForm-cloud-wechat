@@ -17,6 +17,7 @@ Page({
     showLabels: false,
     pendingCount: 0,
     overflowCount: 0,
+    overflowFields: [],
     isTemplatePreview: false,
     exportProgressVisible: false,
     exportProgressStage: 'generating',
@@ -76,6 +77,13 @@ Page({
         (n, page) => n + page.overlays.filter((o) => o.overflow && !o.manual).length,
         0,
       );
+      const overflowFields = pages.flatMap((page) => page.overlays
+        .filter((overlay) => overlay.overflow && !overlay.manual)
+        .map((overlay) => ({
+          page: page.page,
+          label: overlay.label || overlay.name || '未命名字段',
+          name: overlay.name || '',
+        })));
       return resolvePreviewImages(pages).then((resolvedPages) => {
         if (!this._pageActive) return;
         this.setData({
@@ -85,6 +93,7 @@ Page({
           currentPage: resolvedPages[0] || null,
           pendingCount,
           overflowCount,
+          overflowFields,
           isTemplatePreview: false,
         });
       });
@@ -177,9 +186,16 @@ Page({
     const { application } = this.data;
     if (!application) return;
     if (this.data.overflowCount > 0) {
+      const details = (this.data.overflowFields || []).slice(0, 5).map((field) => (
+        `第 ${field.page} 页：${field.label}${field.name ? `（${field.name}）` : ''}`
+      ));
       wx.showModal({
         title: '内容超出填写框',
-        content: `有 ${this.data.overflowCount} 项内容即使缩小字号后仍无法完整放入 PDF 填写框，请修改后再导出。`,
+        content: [
+          `有 ${this.data.overflowCount} 项内容即使缩小字号后仍无法完整放入 PDF 填写框：`,
+          ...details,
+          '请修改后再导出。',
+        ].join('\n'),
         confirmText: '返回修改',
         showCancel: false,
         success: () => this.editForm(),

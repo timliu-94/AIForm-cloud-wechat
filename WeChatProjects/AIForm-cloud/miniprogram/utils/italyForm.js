@@ -105,6 +105,23 @@ function normalizePageNumber(value, fallback) {
   return Number.isInteger(page) && page > 0 ? page : fallback;
 }
 
+function isButtonAcroform(acroform) {
+  if (acroform.field_type === '/Btn') return true;
+  const inputTypes = Array.isArray(acroform.input_type)
+    ? acroform.input_type
+    : [acroform.input_type];
+  const rect = acroform.rect || [];
+  const width = Math.abs(Number(rect[2]) - Number(rect[0]));
+  const height = Math.abs(Number(rect[3]) - Number(rect[1]));
+  // 个别生成后的 schema 会把 PDF 中真实的 /Btn 误标成 /Ch（奥地利北京版
+  // choicebutton_0_16 即如此）。仅纠正明确命名为 choicebutton、语义为单选/
+  // 复选且尺寸为小选项框的字段，避免把真正的下拉列表误判为按钮。
+  return /^choicebutton_/i.test(acroform.name || '')
+    && inputTypes.some((type) => type === '单选' || type === '复选')
+    && width > 0 && width <= 16
+    && height > 0 && height <= 16;
+}
+
 // 把一个叶子节点（文字块）里的 acroforms 转成带标签的表单字段。
 // 标签 / 示范 / 控件类型均直接取自新版标注（field_name / field_example / input_type）。
 // 跨页 leaf 中的字段以 acroform.page 为物理页；sourcePage 仍保留 leaf 原始页，
@@ -114,7 +131,7 @@ function buildLeafFields(leaf, ownerPage, ownerSize, pageSizeByNumber) {
   const sourcePage = normalizePageNumber(leaf.page, ownerPage);
   let btnIdx = 0;
   return ordered.map((af) => {
-    const isBtn = af.field_type === '/Btn';
+    const isBtn = isButtonAcroform(af);
     const named = semanticName(af);
     let label = named;
     if (!label) {

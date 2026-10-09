@@ -4,6 +4,7 @@ const {
   COUNTRY_CATALOG_VERSION,
   countries,
   getTemplateConfig,
+  resolveTemplateId,
   validateCountryConfig,
 } = require('../../../miniprogram/config/countryConfig');
 const {
@@ -13,11 +14,11 @@ const {
 
 assert.deepStrictEqual(validateCountryConfig(), []);
 assert.match(COUNTRY_CATALOG_VERSION, /^\d{4}-\d{2}-\d{2}\.\d+$/);
-assert.strictEqual(countries.length, 5);
-assert.strictEqual(visaCatalog.length, 5);
+assert.strictEqual(countries.length, 13);
+assert.strictEqual(visaCatalog.length, 13);
 
 const templates = countries.flatMap((country) => country.templates);
-assert.strictEqual(templates.length, 15);
+assert.strictEqual(templates.length, 25);
 assert.strictEqual(new Set(templates.map((template) => template.id)).size, templates.length);
 
 templates.forEach((template) => {
@@ -41,6 +42,14 @@ assert.strictEqual(
 assert.strictEqual(
   getTemplateConfig('jp-tourism-2026-01').template.id,
   'cloud-japan-20d1ebfb26b32018',
+);
+assert.strictEqual(
+  resolveTemplateId('cloud-austrai-fc3ac06364df0341'),
+  'cloud-austria-fc3ac06364df0341',
+);
+assert.strictEqual(
+  getTemplateConfig('cloud-austrai-fc3ac06364df0341').template.id,
+  'cloud-austria-fc3ac06364df0341',
 );
 
 console.log('country config tests passed');

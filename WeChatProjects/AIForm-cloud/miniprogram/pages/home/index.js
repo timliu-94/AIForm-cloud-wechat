@@ -11,7 +11,19 @@ const { getHomeShareMessage } = require('../../utils/share');
 
 const HOT_FILTER = '热门';
 const NEXT_STEP_SCROLL_DURATION = 300;
-const SCHENGEN_COUNTRY_IDS = new Set(['iceland', 'italy', 'spain', 'switzerland']);
+const SCHENGEN_COUNTRY_IDS = new Set([
+  'austria',
+  'bulgaria',
+  'czech-republic',
+  'hungary',
+  'iceland',
+  'italy',
+  'luxembourg',
+  'malta',
+  'poland',
+  'spain',
+  'switzerland',
+]);
 const JAPAN_SHORT_STAY_HELP = '日本短期签证适用于旅游、短期商务、探亲访友等停留不超过90天的行程，原则上不得从事有报酬的活动。赴日工作、留学或停留超过90天，应选择相应的长期签证类型。具体申请类别请以日本驻华使领馆的最新要求为准。';
 const SCHENGEN_SHORT_STAY_HELP = '短期申根签证适用于旅游、探亲访友、商务访问等短期行程，通常允许在任意连续180天内累计停留不超过90天。学习、工作或停留超过90天，一般需要申请相应的长期签证。具体适用类型和停留期限请以目的地国家领事机构的最新要求为准。';
 const GENERIC_SHORT_STAY_HELP = '短期签证通常适用于旅游、探亲访友、商务访问等短期行程。不同国家对停留期限和可从事活动的规定有所不同，请先选择目的地，并以该国驻华使领馆发布的最新要求为准。';

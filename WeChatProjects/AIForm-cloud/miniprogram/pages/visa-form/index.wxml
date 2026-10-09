@@ -72,7 +72,7 @@
       scroll-y
       scroll-top="{{formScrollTop}}"
       scroll-into-view="{{formScrollIntoView}}"
-      scroll-with-animation="{{!keyboardOpen}}"
+      scroll-with-animation="{{!keyboardOpen && !switchingFormPage}}"
       bindscroll="onFormScroll"
       bindtouchstart="onFormTouchStart"
       bindtouchmove="onFormTouchMove"
@@ -215,7 +215,10 @@
       <button class="next-page__btn" bindtap="goNextPage">下一页 →</button>
     </view>
 
-      <view class="form-list__pad"></view>
+      <view
+        class="form-list__pad"
+        style="height:calc(150rpx + {{formKeyboardInsetPx}}px);"
+      ></view>
     </scroll-view>
   </view>
 

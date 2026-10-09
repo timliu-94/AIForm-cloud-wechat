@@ -1,4 +1,5 @@
 const { shouldShowA3PrintNotice } = require('../config/a3PrintNotice');
+const { getTemplateConfig, resolveTemplateId } = require('../config/countryConfig');
 const { loadForm } = require('./italyForm');
 
 function confirmA3PrintOrder() {
@@ -70,6 +71,13 @@ function exportApplicationPdf(application, title, progressHooks) {
   const updateProgress = (stage) => {
     if (hasCustomProgress) progressHooks.onStage(stage);
   };
+  const templateId = resolveTemplateId(application.templateId || 'italy');
+  const configured = getTemplateConfig(templateId);
+  // 旧草稿可能只保存了 templateId，没有 templateVersion。导出时以当前受控
+  // 配置补齐云端所需的路径参数，同时保留草稿自带版本以保证版本一致性。
+  const templateVersion = application.templateVersion
+    || (configured && configured.template)
+    || null;
 
   return a3PrintOrderPromise.then((a3PrintOrder) => {
     if (hasCustomProgress) updateProgress('generating');
@@ -80,11 +88,11 @@ function exportApplicationPdf(application, title, progressHooks) {
         name: 'picture_acroforms_merge_function',
         data: {
           type: 'fillPdfAcroForm',
-          templateId: application.templateId || 'italy',
-          templateAsset: application.templateVersion ? {
-            country: application.templateVersion.country,
-            versionDir: application.templateVersion.versionDir,
-            pdfFilename: application.templateVersion.pdfFilename,
+          templateId,
+          templateAsset: templateVersion ? {
+            country: templateVersion.country,
+            versionDir: templateVersion.versionDir,
+            pdfFilename: templateVersion.pdfFilename,
           } : null,
           title,
           values,

@@ -21,6 +21,22 @@ configuredDirectories.forEach((country) => {
   assert.ok(template.fileID.includes(`/country_forms/${country}/version/commonforms/form.pdf`));
 });
 
+// 每个前端已启用模板都必须能被云函数解析。这里使用真实的版本目录和文件名，
+// 防止新增国家时漏加白名单、目录拼错，最终只在 PDF 导出时才暴露问题。
+countries.filter(isEnabled).forEach((country) => {
+  country.templates.filter(isEnabled).forEach((configured) => {
+    const template = getDynamicPdfTemplate({
+      country: configured.country,
+      versionDir: configured.versionDir,
+      pdfFilename: configured.pdfFilename,
+    });
+    assert.ok(template, `${configured.id} should be exportable`);
+    assert.strictEqual(template.filename, configured.pdfFilename);
+    assert.strictEqual(template.fileID, configured.assets.sourcePdf);
+    assert.strictEqual(template.schemaFileID, configured.assets.acroformSchema);
+  });
+});
+
 assert.strictEqual(getDynamicPdfTemplate({
   country: 'France',
   versionDir: 'version',

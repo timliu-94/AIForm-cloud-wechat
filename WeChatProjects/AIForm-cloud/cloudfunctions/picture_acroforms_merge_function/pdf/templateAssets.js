@@ -6,9 +6,17 @@ const ITALY_PDF_FILENAME = '上海_申根签证申请表（90天以内）.pdf';
 // 与小程序 config/countryConfig.js 中启用的国家保持一致。云端只接受明确上线
 // 的国家目录，避免客户端借 templateAsset 访问未发布的模板资源。
 const CONFIGURED_COUNTRIES = new Set([
+  'Austria',
+  'Bulgaria',
+  'CzechRepublic',
+  'Hungary',
   'Iceland',
   'Italy',
   'Japan',
+  'Luxembourg',
+  'Malta',
+  'Poland',
+  'Slovakia',
   'Spain',
   'Switzerland',
 ]);
